@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Free SSL Activation Guide (Let's Encrypt on IIS Reverse Proxy)</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            line-height: 1.6;
+            margin: 20px;
+            background-color: #f4f4f9;
+            color: #333;
+        }
+        .container {
+            max-width: 900px;
+            margin: auto;
+            background: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+        h1 {
+            color: #0056b3;
+            border-bottom: 2px solid #0056b3;
+            padding-bottom: 10px;
+            margin-top: 0;
+        }
+        h2 {
+            color: #38761d;
+            margin-top: 25px;
+        }
+        h3 {
+            color: #cc0000;
+            margin-top: 15px;
+        }
+        ul {
+            list-style: disc;
+            margin-left: 20px;
+            padding-left: 0;
+        }
+        code {
+            background: #eee;
+            padding: 2px 4px;
+            border-radius: 3px;
+        }
+        pre {
+            background: #eee;
+            padding: 10px;
+            border-radius: 5px;
+            overflow-x: auto;
+        }
+        .note {
+            background-color: #ffffe0;
+            border-left: 5px solid #ffcc00;
+            padding: 15px;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>✅ Activating Free SSL on Windows VPS with IIS Reverse Proxy</h1>
+
+    <p>To activate free SSL on your **Windows VPS with IIS reverse proxy**, you will use a free certificate authority like **Let's Encrypt** and an automated client tool that integrates with IIS, such as **Win-ACME**.</p>
+    <p>This setup uses IIS for **SSL termination**—IIS handles the secure HTTPS connection and then forwards traffic to your internal application (e.g., on port 3000) over standard HTTP.</p>
+
+    <hr>
+
+    <h2>1. Prerequisites (IIS, Reverse Proxy, and DNS) 🛠️</h2>
+    <p>Ensure these items are configured before proceeding:</p>
+    <ul>
+        <li>**IIS and Modules:** IIS is installed, along with **Application Request Routing (ARR)** and the **URL Rewrite Module**.</li>
+        <li>**IIS Website Setup:** An IIS site exists with an **HTTP binding on port 80** and its **hostname** set to your public domain (e.g., <code>yourdomain.com</code>). This is necessary for domain validation.</li>
+        <li>**DNS Configuration:** The **A record** for your domain must point to the **public IP address** of your Windows VPS.</li>
+        <li>**Firewall:** **Ports 80 (HTTP)** and **443 (HTTPS)** must be open on your Windows VPS firewall.</li>
+    </ul>
+
+    <hr>
+
+    <h2>2. Install Let's Encrypt Certificate with Win-ACME</h2>
+    <p>**Win-ACME** automates the process of requesting, installing, and renewing the certificate.</p>
+
+    <ol>
+        <li>
+            <p><strong>Download Win-ACME:</strong></p>
+            <ul>
+                <li>Download the latest stable version of the **Win-ACME** client from its official GitHub releases page.</li>
+                <li>Extract the contents to a safe location on your server (e.g., <code>C:\win-acme</code>).</li>
+            </ul>
+        </li>
+        <li>
+            <p><strong>Run the Client:</strong></p>
+            <ul>
+                <li>Open a **Command Prompt (CMD)** or **PowerShell** as **Administrator**.</li>
+                <li>Navigate to the directory:
+<pre><code>cd C:\win-acme</code></pre></li>
+                <li>Run the executable:
+<pre><code>wacs.exe</code></pre></li>
+            </ul>
+        </li>
+        <li>
+            <p><strong>Create a New Certificate:</strong></p>
+            <ul>
+                <li>Press **<code>N</code>** to create a new certificate.</li>
+                <li>Choose option **<code>1</code>** (Single binding of an IIS site).</li>
+                <li>**Select the number corresponding to your public domain site** from the list.</li>
+                <li>Press **<code>A</code>** (Apply to all bindings) when prompted.</li>
+                <li>Follow the remaining prompts, providing your email address when requested.</li>
+            </ul>
+        </li>
+    </ol>
+    <div class="note">
+        <p><strong>Win-ACME Automation:</strong> The client will automatically validate your domain, obtain the certificate, install it, create an **HTTPS binding on port 443** in IIS, and schedule an automatic renewal task.</p>
+    </div>
+
+    <hr>
+
+    <h2>3. Configure IIS for SSL Termination and Reverse Proxy</h2>
+    <p>After installing the certificate, verify the binding and set up the routing rule.</p>
+
+    <h3>A. Verify and Add HTTPS Binding (Port 443)</h3>
+    <ol>
+        <li>Open **IIS Manager**.</li>
+        <li>Expand **Sites**, select your domain, and click **Bindings...** in the Actions pane.</li>
+        <li>Confirm there is an **HTTPS** binding on **Port 443**, using the newly installed **Let's Encrypt certificate**.</li>
+    </ol>
+
+    <h3>B. Create the Reverse Proxy Rule (If not already done)</h3>
+    <p>This routes the secure traffic handled by IIS to your internal application (e.g., on port 3000).</p>
+    <ol>
+        <li>In IIS Manager, select your domain site and double-click **URL Rewrite**.</li>
+        <li>Click **Add Rule(s)...** and select the **Reverse Proxy** template.</li>
+        <li>Set the internal address of your backend application (e.g., a Node.js app):
+            <ul>
+                <li>**Enter the server name or IP address** where HTTP requests should be forwarded: <code>localhost:3000</code> (or your internal IP:Port).</li>
+            </ul>
+        </li>
+        <li>Click **OK**.</li>
+    </ol>
+
+    <h3>C. Enforce HTTPS Redirection (Recommended)</h3>
+    <p>Redirect all unsecure HTTP traffic to HTTPS.</p>
+    <ol>
+        <li>In IIS Manager, select your domain site and double-click **URL Rewrite**.</li>
+        <li>Click **Add Rule(s)...** and select the **Blank Rule** under Inbound Rules.</li>
+        <li>Configure the rule as follows:
+            <ul>
+                <li>**Name:** <code>HTTP to HTTPS Redirect</code></li>
+                <li>**Match URL - Pattern:** <code>(.*)</code></li>
+                <li>**Conditions - Add:**
+                    <ul>
+                        <li>**Condition input:** <code>{HTTPS}</code></li>
+                        <li>**Pattern:** <code>^OFF$</code></li>
+                    </ul>
+                </li>
+                <li>**Action - Action type:** Redirect</li>
+                <li>**Redirect URL:** <code>https://{HTTP_HOST}{REQUEST_URI}</code></li>
+                <li>**Redirect type:** Permanent (301)</li>
+            </ul>
+        </li>
+        <li>Click **Apply**.</li>
+    </ol>
+
+    <p>Your site should now be fully secured via **HTTPS** with a free Let's Encrypt certificate, and IIS is acting as the reverse proxy for SSL termination.</p>
+</div>
+
+</body>
+</html>
